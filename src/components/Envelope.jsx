@@ -1,9 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import treeNight from '../assets/tree-night.webp'
 import ground from '../assets/ground.svg'
+import { RECIPIENT } from '../recipient'
 import './Envelope.css'
-
-const TITLE = '이하진 순장님의 생일을 축하합니다!'
 
 // 연출: 은하수 아래 나무 밑에 떨어진 봉투를 주워(lift) → 열어보고(opening) → 고개를 들어 하늘을 올려다봄(leaving)
 //  closed  : 나무 밑 풀밭에 봉투가 비스듬히 떨어져 있음
@@ -62,7 +61,7 @@ export default function Envelope() {
   if (phase === 'done') return null
 
   return (
-    <section className={`Envelope Envelope--${phase}`} aria-label="생일 초대장">
+    <section className={`Envelope Envelope--${phase}`} aria-label="감사 편지">
       {/* 은하수 아래 언덕 위의 나무 한 그루(사진) + 어두운 풀밭. 끝에서 아래로 밀려 내려가며(= 시선이 나무를 타고 올라가며) 별자리 하늘이 드러난다 */}
       <div
         className="Envelope__world"
@@ -89,7 +88,7 @@ export default function Envelope() {
         ))}
       </div>
 
-      <h1 className="Envelope__title">{TITLE}</h1>
+      <h1 className="Envelope__title">{RECIPIENT.title}</h1>
 
       <button
         type="button"
@@ -100,11 +99,11 @@ export default function Envelope() {
       >
         <span className="Envelope__body">
           <span className="Envelope__letter">
-            <span className="Envelope__emoji" role="img" aria-label="생일 케이크">🎂</span>
-            <span className="Envelope__wish">HAPPY BIRTHDAY!</span>
+            <span className="Envelope__emoji" role="img" aria-label="편지">💌</span>
+            <span className="Envelope__wish">{RECIPIENT.wish}</span>
           </span>
           <span className="Envelope__front">
-            <span className="Envelope__to">To. 하진 순장님께</span>
+            <span className="Envelope__to">{RECIPIENT.to}</span>
           </span>
           <span className="Envelope__flap" />
           <span className="Envelope__seal" />

@@ -3,9 +3,10 @@ import { spawnSync } from 'node:child_process'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-export const CONTENT_REPO = 'Deopoler/birthday-content'
-export const SITE_REPO = 'Deopoler/birthday-website'
-export const SITE_URL = 'https://deopoler.github.io/birthday-website/'
+// 비공개 저장소 이름을 바꾸면 .github/workflows/deploy.yml 의 repository: 도 같이 바꿔요.
+export const CONTENT_REPO = 'sangwoo-a11y/Rollingpaper-content'
+export const SITE_REPO = 'sangwoo-a11y/Rollingpaper'
+export const SITE_URL = 'https://sangwoo-a11y.github.io/Rollingpaper/'
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 export const CONTENT_DIR = path.join(ROOT, 'content')
 export const DRY = process.argv.includes('--dry-run')
@@ -71,5 +72,6 @@ export function requireGhLogin() {
 
 export function isContentRemote(url) {
   // 호스트까지 github.com 으로 고정한다(다른 서버의 같은 이름 경로를 막기 위해).
-  return /^(?:(?:https?|ssh|git):\/\/(?:[^@/\s]+@)?|[^@/\s]+@)github\.com[:/]Deopoler\/birthday-content(?:\.git)?\/?$/i.test(url.trim())
+  const repo = CONTENT_REPO.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')
+  return new RegExp(`^(?:(?:https?|ssh|git)://(?:[^@/\\s]+@)?|[^@/\\s]+@)github\\.com[:/]${repo}(?:\\.git)?/?$`, 'i').test(url.trim())
 }

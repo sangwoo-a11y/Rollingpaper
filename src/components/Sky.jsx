@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { messages } from '../data/messages'
-import { portraitLayout, landscapeLayout, activeSegments, CONSTELLATION_TEXT } from '../data/constellation'
+import { getLayouts, activeSegments, CONSTELLATION_TEXT, MAX_STARS } from '../data/constellation'
 import './Sky.css'
 
 // 배경 작은 별: 고정 시드 의사난수로 리렌더에도 동일하게 유지
@@ -52,7 +52,7 @@ const placeGlow = (el, r) => {
 
 const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
-// 가로로 누운 짧은 화면(폰 가로 등)에서는 '하진'을 가로 한 줄로 배치한 별 좌표를 쓴다(Sky.css 의 같은 미디어쿼리와 짝).
+// 가로로 누운 짧은 화면(폰 가로 등)에서는 '혜린'을 가로 한 줄로 배치한 별 좌표를 쓴다(Sky.css 의 같은 미디어쿼리와 짝).
 // 별 index 가 두 배치에서 같아서, 화면을 돌려도 열린 별 상태가 그대로 유지된다.
 const LANDSCAPE_Q = '(orientation: landscape) and (max-height: 500px)'
 function useLandscapeCompact() {
@@ -84,9 +84,10 @@ export default function Sky() {
   const phaseRef = useRef('idle')
 
   const landscape = useLandscapeCompact()
-  const layout = landscape ? landscapeLayout : portraitLayout
+  const count = Math.min(messages.length, MAX_STARS)
+  const layouts = getLayouts(count)
+  const layout = landscape ? layouts.landscape : layouts.portrait
   const { constellation, decorStars } = layout
-  const count = Math.min(messages.length, constellation.length)
   const openSet = new Set(opened)
   const linkedSet = new Set(linked)
   const segs = activeSegments(layout, linkedSet, count)

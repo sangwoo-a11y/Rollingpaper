@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { messages } from '../data/messages'
 import { photos } from '../data/photos'
-import { portraitLayout, landscapeLayout, CONSTELLATION_TEXT } from '../data/constellation'
+import { getLayouts, CONSTELLATION_TEXT, MAX_STARS } from '../data/constellation'
+import { RECIPIENT } from '../recipient'
 import useMagnetScroll from '../useMagnetScroll'
 import { createWorld, GRID_TOP } from './world'
 import '../App.css' // 전역 기본 스타일(버튼 초기화 등)
@@ -10,7 +11,6 @@ import './App3D.css'
 
 // 3D 버전의 화면 껍데기. 그림은 전부 뒤의 WebGL 캔버스가 그리고,
 // 여기서는 글자와 '누를 수 있는 것'(봉투·별·사진 버튼, 편지 대화상자)만 DOM 으로 얹는다 → 글씨가 선명하고 키보드·스크린리더가 그대로 동작한다.
-const TITLE = '이하진 순장님의 생일을 축하합니다!'
 const OPEN_MS = 820
 const CLOSE_MS = 560
 const params = new URLSearchParams(window.location.search)
@@ -106,7 +106,7 @@ export default function App3D() {
   const [photo, setPhoto] = useState(null)
   const [finale, setFinale] = useState('no') // no | show | done
 
-  const count = Math.min(messages.length, portraitLayout.constellation.length)
+  const count = Math.min(messages.length, MAX_STARS)
   useMagnetScroll('.W3-sky')
 
   useEffect(() => {
@@ -239,7 +239,8 @@ export default function App3D() {
     }
   }, [photo, closePhoto])
 
-  const layout = lay?.landscape ? landscapeLayout : portraitLayout
+  const layouts = getLayouts(count)
+  const layout = lay?.landscape ? layouts.landscape : layouts.portrait
   const modal = active != null
   const inSky = phase === 'sky'
   const sectionH = lay ? Math.max(lay.vh, GRID_TOP + lay.masonry.totalHeight + 110) : 0
@@ -249,8 +250,8 @@ export default function App3D() {
       <canvas ref={canvasRef} className="W3-canvas" aria-hidden="true" />
 
       {!inSky && (
-        <section className={`W3-intro is-${phase}`} aria-label="생일 초대장">
-          <h1 className="W3-title">{TITLE}</h1>
+        <section className={`W3-intro is-${phase}`} aria-label="감사 편지">
+          <h1 className="W3-title">{RECIPIENT.title}</h1>
           <button type="button" className="W3-pick" onClick={pick} disabled={phase !== 'closed'} aria-label="봉투 줍기">
             <span className="W3-hint">바닥의 봉투를 주워 보세요</span>
           </button>
@@ -318,8 +319,8 @@ export default function App3D() {
 
       {finale === 'show' && (
         <p className="W3-finale" role="status">
-          <span>생일 축하해요</span>
-          <strong>하진 순장님</strong>
+          <span>{RECIPIENT.finale[0]}</span>
+          <strong>{RECIPIENT.finale[1]}</strong>
         </p>
       )}
     </>

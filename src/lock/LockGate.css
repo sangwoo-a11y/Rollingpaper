@@ -76,14 +76,6 @@
   word-break: keep-all;
 }
 
-.Lock-note {
-  margin: 8px 0 0;
-  font-size: 13px;
-  line-height: 1.55;
-  color: #aeb7db;
-  word-break: keep-all;
-}
-
 .Lock-form {
   margin-top: 22px;
   display: flex;
@@ -182,46 +174,4 @@
   to {
     transform: rotate(360deg);
   }
-}
-
-.Lock-codeBox {
-  margin-top: 18px;
-  margin-bottom: 12px;
-  padding: 14px;
-  border-radius: 14px;
-  background: rgba(6, 10, 32, 0.85);
-  border: 1px solid rgba(255, 236, 188, 0.22);
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.Lock-code {
-  display: block;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 12.5px;
-  line-height: 1.55;
-  color: #ffeab3;
-  word-break: break-all;
-  text-align: left;
-  user-select: all;
-  -webkit-user-select: all;
-}
-
-.Lock-copyBtn {
-  width: 100%;
-  min-height: 40px;
-  padding: 8px 12px;
-  border-radius: 10px;
-  border: 1px solid rgba(255, 236, 188, 0.34);
-  background: rgba(255, 236, 188, 0.1);
-  color: #fff6e0;
-  font-size: 14px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: background 0.15s ease;
-}
-
-.Lock-copyBtn:hover {
-  background: rgba(255, 236, 188, 0.18);
 }

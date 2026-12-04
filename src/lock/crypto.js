@@ -1,11 +1,8 @@
 // Node(빌드)와 브라우저(런타임)에서 동일하게 쓰는 WebCrypto 암호화·잠금 코드 모듈.
 // 외부 의존성과 Node 전용 API(Buffer 등)를 쓰지 않아 양쪽에서 같은 바이트 형식을 보장한다.
 
-export const LOCK_CODE_PREFIX = 'HJ1.'
+export const LOCK_CODE_PREFIX = 'RP1.'
 export const LOCK_CODE_VERSION = 1
-export const REKEY_CODE_PREFIX = 'HJ2.'
-export const REKEY_CODE_VERSION = 2
-export const REKEY_AAD = 'HJ2-rekey'
 export const PBKDF2_ITERATIONS = 600000
 export const KEY_BYTES = 32
 export const SALT_BYTES = 16
@@ -16,10 +13,6 @@ const HEADER_BYTES = 1 + 4 + SALT_BYTES + IV_BYTES // 33
 const WRAP_CT_BYTES = KEY_BYTES + GCM_TAG_BYTES // 48
 const WRAP_TOTAL_BYTES = HEADER_BYTES + WRAP_CT_BYTES // 81
 const WRAP_B64URL_LEN = 108 // ceil(81 * 4 / 3) without padding
-
-const ENC_KEY_BYTES = IV_BYTES + KEY_BYTES + GCM_TAG_BYTES // 60
-const REKEY_TOTAL_BYTES = 1 + WRAP_TOTAL_BYTES + ENC_KEY_BYTES // 142
-const REKEY_B64URL_LEN = 190 // ceil(142 * 4 / 3) without padding
 
 const te = new TextEncoder()
 const td = new TextDecoder()
@@ -94,22 +87,6 @@ export function base64UrlToBytes(str) {
   return bytes
 }
 
-export function parseContentKey(base64Str) {
-  if (typeof base64Str !== 'string' || !base64Str.trim()) {
-    throw new Error('SITE_CONTENT_KEY가 비어 있습니다.')
-  }
-  let raw
-  try {
-    raw = base64ToBytes(base64Str)
-  } catch {
-    throw new Error('SITE_CONTENT_KEY는 올바른 base64 문자열이어야 합니다.')
-  }
-  if (raw.length !== KEY_BYTES) {
-    throw new Error(`SITE_CONTENT_KEY는 정확히 ${KEY_BYTES}바이트여야 합니다(현재 ${raw.length}바이트).`)
-  }
-  return raw
-}
-
 function parseWrapBytes(raw) {
   if (!(raw instanceof Uint8Array) || raw.length !== WRAP_TOTAL_BYTES) {
     throw new Error('잠금 래핑 크기가 올바르지 않습니다.')
@@ -144,53 +121,6 @@ export function parseLockCode(code) {
   }
   const raw = base64UrlToBytes(body)
   return parseWrapBytes(raw)
-}
-
-export function isValidLockCode(code) {
-  try {
-    parseLockCode(code)
-    return true
-  } catch {
-    return false
-  }
-}
-
-export function parseRekeyLockCode(code) {
-  if (typeof code !== 'string') {
-    throw new Error('잠금 코드는 문자열이어야 합니다.')
-  }
-  const trimmed = code.trim()
-  if (!trimmed.startsWith(REKEY_CODE_PREFIX)) {
-    throw new Error(`잠금 코드는 "${REKEY_CODE_PREFIX}"로 시작해야 합니다.`)
-  }
-  const body = trimmed.slice(REKEY_CODE_PREFIX.length)
-  if (body.length !== REKEY_B64URL_LEN) {
-    throw new Error('잠금 코드 길이가 올바르지 않습니다.')
-  }
-  const raw = base64UrlToBytes(body)
-  if (raw.length !== REKEY_TOTAL_BYTES) {
-    throw new Error('잠금 코드 크기가 올바르지 않습니다.')
-  }
-  if (raw[0] !== REKEY_CODE_VERSION) {
-    throw new Error(`지원하지 않는 잠금 코드 버전입니다(${raw[0]}).`)
-  }
-  const wrapK2Bytes = raw.subarray(1, 1 + WRAP_TOTAL_BYTES)
-  parseWrapBytes(wrapK2Bytes)
-  const encK2Bytes = raw.subarray(1 + WRAP_TOTAL_BYTES)
-  if (encK2Bytes.length !== ENC_KEY_BYTES) {
-    throw new Error('암호화된 새 키 크기가 올바르지 않습니다.')
-  }
-  const wrapK2Code = LOCK_CODE_PREFIX + bytesToBase64Url(wrapK2Bytes)
-  return { raw, wrapK2Bytes, wrapK2Code, encK2Bytes }
-}
-
-export function isValidRekeyLockCode(code) {
-  try {
-    parseRekeyLockCode(code)
-    return true
-  } catch {
-    return false
-  }
 }
 
 async function deriveWrapKey(password, salt, iterations, usages) {
@@ -259,31 +189,6 @@ export async function unwrapKey(lockCode, password) {
   return rawK
 }
 
-export async function createRekeyLockCode(aesKeyK, rawK2, newPassword) {
-  if (!(rawK2 instanceof Uint8Array) || rawK2.length !== KEY_BYTES) {
-    throw new Error('새 콘텐츠 키가 올바르지 않습니다.')
-  }
-  const [wrapK2Bytes, encK2Bytes] = await Promise.all([
-    wrapKeyBytes(rawK2, newPassword),
-    encryptBytes(aesKeyK, rawK2, REKEY_AAD),
-  ])
-  const packed = new Uint8Array(REKEY_TOTAL_BYTES)
-  packed[0] = REKEY_CODE_VERSION
-  packed.set(wrapK2Bytes, 1)
-  packed.set(encK2Bytes, 1 + WRAP_TOTAL_BYTES)
-  return REKEY_CODE_PREFIX + bytesToBase64Url(packed)
-}
-
-export async function unwrapRekeyLockCode(rekeyCode, aesKeyK) {
-  const { wrapK2Code, encK2Bytes } = parseRekeyLockCode(rekeyCode)
-  const rawK2 = await decryptBytes(aesKeyK, encK2Bytes, REKEY_AAD)
-  if (rawK2.length !== KEY_BYTES) {
-    rawK2.fill(0)
-    throw new Error('복호화된 새 콘텐츠 키 길이가 올바르지 않습니다.')
-  }
-  return { rawK2, wrapK2Code }
-}
-
 export async function importContentKey(rawK) {
   return getCrypto().subtle.importKey('raw', rawK, { name: 'AES-GCM' }, false, ['encrypt', 'decrypt'])
 }
@@ -315,12 +220,12 @@ export async function decryptBytes(aesKey, packedBytes, aadText) {
 
 export async function encryptManifest(aesKey, manifestObj) {
   const bytes = te.encode(JSON.stringify(manifestObj))
-  const packed = await encryptBytes(aesKey, bytes, 'HJ1-manifest')
+  const packed = await encryptBytes(aesKey, bytes, 'RP1-manifest')
   return bytesToBase64(packed)
 }
 
 export async function decryptManifest(aesKey, manifestB64) {
   const packed = base64ToBytes(manifestB64)
-  const plain = await decryptBytes(aesKey, packed, 'HJ1-manifest')
+  const plain = await decryptBytes(aesKey, packed, 'RP1-manifest')
   return JSON.parse(td.decode(plain))
 }

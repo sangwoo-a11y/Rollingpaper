@@ -9,7 +9,7 @@ import { createFireworks } from './fireworks'
 import { createPhotos } from './photos'
 import { tween, ease, smooth, lerp, rng } from './util'
 import { MAX_GRID_WIDTH } from '../photoLayout'
-import { portraitLayout, landscapeLayout } from '../data/constellation'
+import { getLayouts } from '../data/constellation'
 
 // 하나로 이어진 3D 세계와 카메라 연출.
 //  풀밭(봉투) ──고개를 든다──▶ 별자리 하늘 ──앞으로 날아간다──▶ 별 사이의 사진들 ──벽을 따라 내려간다──▶
@@ -190,7 +190,8 @@ export function createWorld(canvas, { photos, starCount, onLayout, onFrame }) {
     const landscape = window.matchMedia(LANDSCAPE_Q).matches
     const fieldW = landscape ? Math.min(vw, vh * 2.1) : Math.min(vw, 480)
     cons.group.scale.setScalar(S.wppC)
-    cons.setLayout(landscape ? landscapeLayout : portraitLayout, starCount, fieldW, vh)
+    const layouts = getLayouts(starCount)
+    cons.setLayout(landscape ? layouts.landscape : layouts.portrait, starCount, fieldW, vh)
     wall.group.scale.setScalar(S.wppW)
     const gridW = Math.min(MAX_GRID_WIDTH, Math.max(200, vw - 32))
     const masonry = wall.layout(vw, vh, gridW, GRID_TOP, DW / S.wppW)

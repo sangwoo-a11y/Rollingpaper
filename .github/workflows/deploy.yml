@@ -19,8 +19,8 @@ jobs:
     env:
       # 비공개 콘텐츠 저장소(사진·메시지)를 읽는 배포 키가 있는지. 키 내용은 노출하지 않고 'true'/'false' 만 쓴다.
       HAS_CONTENT_KEY: ${{ secrets.CONTENT_DEPLOY_KEY != '' }}
-      # 생일 종료 후 잠금 사이트를 빌드할 비밀값이 준비됐는지(값 자체는 잠금 빌드 단계에만 전달).
-      HAS_LOCK_SECRETS: ${{ secrets.SITE_CONTENT_KEY != '' && (secrets.SITE_PASSWORD != '' || secrets.SITE_LOCK_CODE != '') }}
+      # 사이트 비밀번호가 있는지(값 자체는 잠금 빌드 단계에만 전달).
+      HAS_PASSWORD: ${{ secrets.SITE_PASSWORD != '' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -30,67 +30,39 @@ jobs:
       - name: Check no private photos in public repo
         run: node scripts/check-no-photos.mjs --tracked
 
-      # 공개 시각(2026-11-23 19:30 KST) 전에는 사진·메시지를 가져오지 않고 더미로 빌드한다.
-      # 19:30 에 scheduled-release.yml 이 이 배포를 다시 실행하면 그때부터 실제 사진·메시지가 실린다.
-      - name: Check content release time
-        id: release
+      # 실제 사진·메시지는 항상 비밀번호로 잠가서(암호화해서) 배포한다.
+      # 콘텐츠 키는 있는데 비밀번호가 없으면 잠그지 않은 채 올라가지 않도록 배포를 멈춘다.
+      - name: Check site password
+        if: env.HAS_CONTENT_KEY == 'true' && env.HAS_PASSWORD != 'true'
         run: |
-          if [ "$(date -u +%s)" -ge "$(date -u -d 2026-11-23T10:30:00Z +%s)" ]; then echo "open=true" >> "$GITHUB_OUTPUT"
-          else echo "open=false" >> "$GITHUB_OUTPUT"; echo "::notice title=공개 전::19:30 KST 전이라 더미 사진·메시지로 빌드합니다."; fi
+          echo "::error title=비밀번호 없음::SITE_PASSWORD secret 이 없어 사진·메시지를 잠글 수 없어요. Settings → Secrets 에 SITE_PASSWORD 를 넣고 다시 배포하세요."
+          exit 1
 
-      # 생일이 끝난 뒤(2026-11-24 00:00 KST):
-      # - 비공개 콘텐츠 키(CONTENT_DEPLOY_KEY)와 잠금 비밀값(SITE_CONTENT_KEY + SITE_PASSWORD 또는 SITE_LOCK_CODE)이 모두 있으면
-      #   암호화된 잠금 사이트로 빌드한다.
-      # - 하나라도 없으면 기존처럼 '끝났어요' 안내 페이지만 배포한다.
-      - name: Check birthday ended
-        id: ended
-        run: |
-          if [ "$(date -u +%s)" -ge "$(date -u -d 2026-11-23T15:00:00Z +%s)" ]; then
-            echo "ended=true" >> "$GITHUB_OUTPUT"
-            if [ "$HAS_CONTENT_KEY" = "true" ] && [ "$HAS_LOCK_SECRETS" = "true" ]; then
-              echo "locked=true" >> "$GITHUB_OUTPUT"
-              echo "::notice title=생일 종료(잠금 모드)::암호화된 잠금 사이트로 빌드합니다."
-            else
-              echo "locked=false" >> "$GITHUB_OUTPUT"
-              echo "::notice title=생일 종료::안내 페이지만 배포합니다."
-            fi
-          else
-            echo "ended=false" >> "$GITHUB_OUTPUT"
-            echo "locked=false" >> "$GITHUB_OUTPUT"
-          fi
       # 사진·메시지 가져오기. 분기:
       #  - 키 없음  → 이 단계 건너뜀 + 경고, 더미 사진·메시지로 빌드(배포는 계속).
-      #  - 키 있음  → 가져오기. 실패하면 job 실패 → 배포 안 함(이미 올라가 있는 사이트가 더미로 덮이지 않게).
+      #  - 키 있음  → 가져와서 비밀번호 잠금 빌드. 가져오기에 실패하면 job 실패 → 배포 안 함(이미 올라가 있는 사이트가 더미로 덮이지 않게).
       # known_hosts 는 actions/checkout 이 GitHub 호스트 키를 내장해 처리. persist-credentials: false 로 키를 남기지 않음.
       - name: Fetch private content (photos, messages)
-        if: env.HAS_CONTENT_KEY == 'true' && steps.release.outputs.open == 'true' && (steps.ended.outputs.ended != 'true' || steps.ended.outputs.locked == 'true')
+        if: env.HAS_CONTENT_KEY == 'true'
         uses: actions/checkout@v4
         with:
-          repository: Deopoler/birthday-content
+          repository: sangwoo-a11y/Rollingpaper-content
           ssh-key: ${{ secrets.CONTENT_DEPLOY_KEY }}
           path: content
           persist-credentials: false
       - name: Warn when content key is missing
         if: env.HAS_CONTENT_KEY != 'true'
-        run: echo "::warning title=사진·메시지 없이 배포::CONTENT_DEPLOY_KEY secret 이 없어 비공개 저장소를 가져오지 않고 더미 사진·메시지로 빌드합니다."
+        run: echo "::warning title=사진·메시지 없이 배포::CONTENT_DEPLOY_KEY secret 이 없어 비공개 저장소를 가져오지 않고 더미 사진·메시지로(잠금 없이) 빌드합니다."
 
-      - name: Build ended page
-        if: steps.ended.outputs.ended == 'true' && steps.ended.outputs.locked != 'true'
-        run: |
-          rm -rf content dist && mkdir dist
-          cp scripts/ended/index.html public/favicon.svg public/apple-touch-icon.png public/og-image.jpg dist/
-
-      - if: steps.ended.outputs.ended != 'true' || steps.ended.outputs.locked == 'true'
-        run: npm ci
-      - if: steps.ended.outputs.ended != 'true'
+      - run: npm ci
+      - name: Build demo site (dummy photos/messages)
+        if: env.HAS_CONTENT_KEY != 'true'
         run: npm run build
       - name: Build locked site
-        if: steps.ended.outputs.locked == 'true'
+        if: env.HAS_CONTENT_KEY == 'true'
         env:
           SITE_LOCK: '1'
-          SITE_CONTENT_KEY: ${{ secrets.SITE_CONTENT_KEY }}
           SITE_PASSWORD: ${{ secrets.SITE_PASSWORD }}
-          SITE_LOCK_CODE: ${{ secrets.SITE_LOCK_CODE }}
         run: npm run build
 
       # dist 에는 처리된 결과만 있어야 한다(원본·.git·messages.json 이 섞이면 실패).
@@ -99,7 +71,7 @@ jobs:
         run: |
           bad=$(find dist \( -name .git -o -name 'messages.json' -o -path 'dist/content*' -o -path 'dist/photos*' \) -print)
           if [ -n "$bad" ]; then echo "::error::dist 에 들어가면 안 되는 파일: $bad"; exit 1; fi
-          if [ "${{ steps.ended.outputs.locked }}" = "true" ]; then
+          if [ "$HAS_CONTENT_KEY" = "true" ]; then
             bad_locked=$(find dist \( -name '*.map' -o \( -name '*.webp' ! -name 'sky-night-*.webp' ! -name 'tree-night-*.webp' \) \) -print)
             if [ -n "$bad_locked" ]; then
               echo "::error::잠금 빌드인데 허용되지 않은 WebP 또는 소스맵이 dist에 남아 있습니다: $bad_locked"

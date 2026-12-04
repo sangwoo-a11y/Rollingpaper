@@ -253,7 +253,7 @@
 .Sky-close:focus-visible { outline: 2px solid #7a6448; outline-offset: 1px; border-radius: 50%; }
 
 /* ───────── 가로로 누운 짧은 화면(폰 가로: 844x390, 932x430, 667x375 …) ─────────
-   '하진'을 가로 한 줄로 배치한 별 좌표를 쓴다(Sky.jsx 의 useLandscapeCompact 와 같은 조건).
+   '혜린'을 가로 한 줄로 배치한 별 좌표를 쓴다(Sky.jsx 의 useLandscapeCompact 와 같은 조건).
    별 영역은 높이의 2.1배 폭으로 두어 글자 칸이 정사각형에 가깝게 유지된다. 세로 화면·데스크톱에는 영향 없음. */
 @media (orientation: landscape) and (max-height: 500px) {
   .Sky-field { width: min(100%, calc(100svh * 2.1)); }

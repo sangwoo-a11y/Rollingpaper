@@ -7,8 +7,8 @@
 | `public/og-image.jpg` | 링크 공유 미리보기 이미지 (1200 x 630) | 위 `sky-night.webp`(Pexels, Johannes Plenio)를 어둡게 깔고 제목 글씨를 얹어 직접 만듦. 같은 모양의 `public/favicon.svg`, `public/apple-touch-icon.png`(별 아이콘)도 직접 만듦. |
 | `src/assets/ground.svg` | 인트로 전경(풀/풀꽃/낙엽) | 직접 만듦 — `scripts/gen-ground.mjs` 로 생성 |
 | (CSS) 봉투 | 종이·왁스 봉인·안감 무늬 | 직접 만듦 — `src/components/Envelope.css` |
-| 손글씨 "To. 하진 순장님께" | 봉투 앞면 글씨 | [Nanum Pen Script](https://fonts.google.com/specimen/Nanum+Pen+Script) (SIL Open Font License) — Google Fonts에서 필요한 글자만 내려받는다(`index.html`). 글꼴이 안 불러와지면 기본 필기체로 보인다. |
-| "HAPPY BIRTHDAY!" 글씨 | 편지 속 축하 문구 | [Pacifico](https://fonts.google.com/specimen/Pacifico) (SIL Open Font License) — 같은 방식으로 필요한 글자만 내려받는다. 케이크는 이모지(🎂)라 기기마다 모양이 조금 다르다. |
+| 손글씨 "To. 혜린에게" | 봉투 앞면 글씨 | [Nanum Pen Script](https://fonts.google.com/specimen/Nanum+Pen+Script) (SIL Open Font License) — Google Fonts에서 필요한 글자만 내려받는다(`index.html`). 글꼴이 안 불러와지면 기본 필기체로 보인다. |
+| "THANK YOU!" 글씨 | 편지 속 감사 문구 | [Pacifico](https://fonts.google.com/specimen/Pacifico) (SIL Open Font License) — 같은 방식으로 필요한 글자만 내려받는다. 2D 버전의 편지 그림은 이모지(💌)라 기기마다 모양이 조금 다르다. 링크 미리보기 이미지의 아래 글씨는 [Noto Sans KR](https://fonts.google.com/specimen/Noto+Sans+KR)(SIL Open Font License). |
 
 사진을 바꾸려면 같은 이름으로 덮어쓰면 된다.
 - 인트로 사진: 세로가 긴 비율(약 1000 x 1700)을 권장하고, 사진 맨 아랫줄은 어두운 색이어야 아래 풀밭과 자연스럽게 이어진다.

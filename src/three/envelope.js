@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { RECIPIENT } from '../recipient'
 
 export const ENV_W = 0.46
 export const ENV_H = 0.31
@@ -32,34 +33,43 @@ function paper(g, w, h, base) {
 }
 
 // 케이크 그림(이모지는 기기마다 모양·색이 달라서 직접 그린다). (cx, by) = 접시 가운데 바닥, s = 크기
-function drawCake(g, cx, by, s) {
-  const rr = (x, y, w, h, r, fill) => { g.beginPath(); g.roundRect(x, y, w, h, r); g.fillStyle = fill; g.fill() }
+// 편지 가운데 하트: (cx, cy) 중심, s = 높이 기준 크기. 옅은 빛 + 하트 + 반짝이 세 개
+function drawHeart(g, cx, cy, s) {
   g.save()
-  g.beginPath(); g.ellipse(cx, by, s * 0.78, s * 0.09, 0, 0, Math.PI * 2); g.fillStyle = '#e9dcc3'; g.fill()
-  rr(cx - s * 0.6, by - s * 0.5, s * 1.2, s * 0.5, s * 0.07, '#f3a9bd') // 아래 단
-  rr(cx - s * 0.42, by - s * 0.88, s * 0.84, s * 0.4, s * 0.07, '#ffd98c') // 위 단
-  // 흘러내린 크림
-  const drip = (x0, x1, y, n, fill) => {
-    g.fillStyle = fill
-    g.beginPath(); g.moveTo(x0, y)
-    const step = (x1 - x0) / n
-    for (let i = 0; i < n; i++) g.quadraticCurveTo(x0 + step * (i + 0.5), y + s * (i % 2 ? 0.2 : 0.13), x0 + step * (i + 1), y)
-    g.lineTo(x1, y - s * 0.07); g.quadraticCurveTo(cx, y - s * 0.13, x0, y - s * 0.07); g.closePath(); g.fill()
+  const glow = g.createRadialGradient(cx, cy, 0, cx, cy, s * 0.9)
+  glow.addColorStop(0, 'rgba(255, 190, 200, 0.45)')
+  glow.addColorStop(1, 'rgba(255, 190, 200, 0)')
+  g.fillStyle = glow
+  g.fillRect(cx - s, cy - s, s * 2, s * 2)
+  const top = cy - s * 0.3
+  g.beginPath()
+  g.moveTo(cx, cy + s * 0.48)
+  g.bezierCurveTo(cx - s * 0.62, cy + s * 0.05, cx - s * 0.6, top - s * 0.38, cx - s * 0.28, top - s * 0.36)
+  g.bezierCurveTo(cx - s * 0.08, top - s * 0.35, cx, top - s * 0.18, cx, top - s * 0.08)
+  g.bezierCurveTo(cx, top - s * 0.18, cx + s * 0.08, top - s * 0.35, cx + s * 0.28, top - s * 0.36)
+  g.bezierCurveTo(cx + s * 0.6, top - s * 0.38, cx + s * 0.62, cy + s * 0.05, cx, cy + s * 0.48)
+  g.closePath()
+  const fill = g.createLinearGradient(cx, top - s * 0.4, cx, cy + s * 0.5)
+  fill.addColorStop(0, '#f7a1b5')
+  fill.addColorStop(1, '#e05a7a')
+  g.fillStyle = fill
+  g.fill()
+  // 윤기
+  g.beginPath()
+  g.ellipse(cx - s * 0.26, top - s * 0.12, s * 0.09, s * 0.05, -0.6, 0, Math.PI * 2)
+  g.fillStyle = 'rgba(255, 255, 255, 0.55)'
+  g.fill()
+  // 반짝이
+  const spark = (x, y, r) => {
+    g.beginPath()
+    g.moveTo(x, y - r); g.quadraticCurveTo(x, y, x + r, y); g.quadraticCurveTo(x, y, x, y + r)
+    g.quadraticCurveTo(x, y, x - r, y); g.quadraticCurveTo(x, y, x, y - r)
+    g.fillStyle = '#ffcf6b'
+    g.fill()
   }
-  drip(cx - s * 0.6, cx + s * 0.6, by - s * 0.46, 6, '#fff7ee')
-  drip(cx - s * 0.42, cx + s * 0.42, by - s * 0.84, 4, '#fff7ee')
-  // 초와 불꽃
-  for (const dx of [-0.22, 0, 0.22]) {
-    rr(cx + s * dx - s * 0.025, by - s * 1.18, s * 0.05, s * 0.26, s * 0.02, dx ? '#8ec5ff' : '#ff9db0')
-    const fy = by - s * 1.27
-    const grd = g.createRadialGradient(cx + s * dx, fy, 0, cx + s * dx, fy, s * 0.16)
-    grd.addColorStop(0, 'rgba(255, 200, 90, 0.75)'); grd.addColorStop(1, 'rgba(255, 200, 90, 0)')
-    g.fillStyle = grd; g.fillRect(cx + s * dx - s * 0.2, fy - s * 0.2, s * 0.4, s * 0.4)
-    g.beginPath(); g.ellipse(cx + s * dx, fy, s * 0.035, s * 0.075, 0, 0, Math.PI * 2); g.fillStyle = '#ffb02e'; g.fill()
-    g.beginPath(); g.ellipse(cx + s * dx, fy + s * 0.02, s * 0.016, s * 0.035, 0, 0, Math.PI * 2); g.fillStyle = '#fff3c0'; g.fill()
-  }
-  // 딸기 점
-  for (const dx of [-0.4, -0.13, 0.13, 0.4]) { g.beginPath(); g.arc(cx + s * dx, by - s * 0.18, s * 0.04, 0, Math.PI * 2); g.fillStyle = '#e2536f'; g.fill() }
+  spark(cx + s * 0.62, top - s * 0.3, s * 0.1)
+  spark(cx - s * 0.66, cy + s * 0.12, s * 0.07)
+  spark(cx + s * 0.5, cy + s * 0.36, s * 0.06)
   g.restore()
 }
 
@@ -93,7 +103,7 @@ export function createEnvelope() {
     g.fillStyle = '#5a3d22'
     g.textAlign = 'center'
     g.font = `${h * 0.17}px "Nanum Pen Script", cursive`
-    g.fillText('To. 하진 순장님께', w / 2, h * 0.84)
+    g.fillText(RECIPIENT.to, w / 2, h * 0.84)
   })
   const notch = -H * 0.06
   const pocket = new THREE.Mesh(
@@ -139,15 +149,15 @@ export function createEnvelope() {
     g.strokeRect(28, 28, w - 56, h - 56)
     g.lineWidth = 1.5
     g.strokeRect(42, 42, w - 84, h - 84)
-    drawCake(g, w / 2, h * 0.5, h * 0.3)
+    drawHeart(g, w / 2, h * 0.42, h * 0.3)
     g.textAlign = 'center'
     g.fillStyle = '#c0556f'
     // 글꼴에 따라 폭이 달라지므로 편지 폭의 78%에 맞춘다
     let fs = h * 0.135
     g.font = `${fs}px "Pacifico", cursive`
-    fs *= Math.min(1, (w * 0.78) / g.measureText('HAPPY BIRTHDAY!').width)
+    fs *= Math.min(1, (w * 0.78) / g.measureText(RECIPIENT.wish).width)
     g.font = `${fs}px "Pacifico", cursive`
-    g.fillText('HAPPY BIRTHDAY!', w / 2, h * 0.82)
+    g.fillText(RECIPIENT.wish, w / 2, h * 0.82)
   })
   const letter = new THREE.Mesh(
     new THREE.PlaneGeometry(W * 0.9, H * 0.9),
@@ -164,7 +174,7 @@ export function createEnvelope() {
   // 글꼴이 늦게 도착하면 글씨를 다시 그린다
   const fonts = document.fonts
   if (fonts?.load) {
-    Promise.all([fonts.load('40px "Nanum Pen Script"', 'To. 하진 순장님께'), fonts.load('40px "Pacifico"', 'HAPPY BIRTHDAY!')])
+    Promise.all([fonts.load('40px "Nanum Pen Script"', RECIPIENT.to), fonts.load('40px "Pacifico"', RECIPIENT.wish)])
       .then(() => { pocketT.redraw(); letterT.redraw() })
       .catch(() => {})
   }

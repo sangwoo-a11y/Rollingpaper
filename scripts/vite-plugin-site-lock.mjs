@@ -4,25 +4,23 @@ import {
   encryptBytes,
   encryptManifest,
   importContentKey,
+  KEY_BYTES,
   normalizePassword,
-  parseContentKey,
-  parseRekeyLockCode,
+  randomBytes,
   randomHex,
-  unwrapRekeyLockCode,
   wrapKey,
 } from '../src/lock/crypto.js'
 import { loadMessagesFile, MessagesError } from './content-messages.mjs'
 import { collectAndProcessPhotos } from './vite-plugin-photos.mjs'
 
 // SITE_LOCK=1 일 때만 동작하는 잠금 빌드 플러그인.
-// - initial 모드: SITE_CONTENT_KEY(K)로 콘텐츠를 암호화하고, SITE_PASSWORD로 감싼 K(HJ1.)를 넣는다.
-// - final 모드(SITE_LOCK_CODE=HJ2....): K로 새 키 K2를 복호화해 모든 콘텐츠를 K2로 암호화하고,
-//   새 비밀번호로 감싼 K2(HJ1.)만 넣는다(encK2나 K로 암호화한 데이터는 넣지 않아 초기 비밀번호를 완전히 무효화).
+// - 빌드할 때마다 새 무작위 콘텐츠 키(K)를 만들어 메시지·사진을 암호화하고, SITE_PASSWORD 로 감싼 K(RP1.)만 넣는다.
+//   K 자체는 어디에도 저장하지 않으므로, 비밀번호를 바꾸려면 SITE_PASSWORD 를 바꾸고 다시 배포하면 된다(이전 비밀번호는 바로 무효).
 // - SITE_LOCK 이 꺼져 있으면 virtual:site-lock 에 LOCKED=false 만 내보내고 아무것도 바꾸지 않는다.
 
 const VIRTUAL_ID = 'virtual:site-lock'
 const RESOLVED_VIRTUAL_ID = '\0' + VIRTUAL_ID
-const LOCKED_DESC = '하진 순장님의 생일 축하가 끝났어요. 함께 축하해 주셔서 고마워요 ✨'
+const LOCKED_DESC = '07 또래장 혜린이에게 보내는 롤링페이퍼예요. 비밀번호를 아는 사람만 볼 수 있어요 ✨'
 
 const isLockEnabled = () => process.env.SITE_LOCK === '1'
 
@@ -43,56 +41,16 @@ export default function siteLockPlugin(options = {}) {
 
   async function resolveLockConfig() {
     if (lockConfig) return lockConfig
-    const rawKeyEnv = process.env.SITE_CONTENT_KEY
-    const lockCodeEnv = (process.env.SITE_LOCK_CODE || '').trim()
-    const passwordEnv = normalizePassword(process.env.SITE_PASSWORD || '')
-
-    let rawK
-    try {
-      rawK = parseContentKey(rawKeyEnv)
-    } catch (err) {
-      throw new Error(`[site-lock] ${err.message} (SITE_LOCK=1 에는 32바이트 base64 SITE_CONTENT_KEY 가 필요해요.)`)
+    const password = normalizePassword(process.env.SITE_PASSWORD || '')
+    if (!password) {
+      throw new Error('[site-lock] SITE_LOCK=1 에는 SITE_PASSWORD(사이트 비밀번호)가 반드시 필요해요.')
     }
-
-    let mode
-    let lockWrap
-    let contentAesKey
+    const rawK = randomBytes(KEY_BYTES)
     try {
-      if (lockCodeEnv) {
-        try {
-          parseRekeyLockCode(lockCodeEnv)
-        } catch (err) {
-          throw new Error(`[site-lock] SITE_LOCK_CODE 형식이 올바르지 않아요: ${err.message}`)
-        }
-        const aesKeyK = await importContentKey(rawK)
-        let rawK2 = null
-        try {
-          const res = await unwrapRekeyLockCode(lockCodeEnv, aesKeyK)
-          rawK2 = res.rawK2
-          lockWrap = res.wrapK2Code
-          contentAesKey = await importContentKey(rawK2)
-        } catch {
-          throw new Error(
-            '[site-lock] SITE_LOCK_CODE의 새 콘텐츠 키를 SITE_CONTENT_KEY로 복호화하지 못했어요. 키와 잠금 코드가 일치하는지 확인해 주세요.',
-          )
-        } finally {
-          if (rawK2) rawK2.fill(0)
-        }
-        mode = 'final'
-      } else if (passwordEnv) {
-        mode = 'initial'
-        lockWrap = await wrapKey(rawK, passwordEnv)
-        contentAesKey = await importContentKey(rawK)
-      } else {
-        throw new Error(
-          '[site-lock] SITE_LOCK=1 에는 SITE_PASSWORD 또는 SITE_LOCK_CODE 중 하나가 반드시 필요해요.',
-        )
-      }
+      lockConfig = { lockWrap: await wrapKey(rawK, password), aesKey: await importContentKey(rawK) }
     } finally {
       rawK.fill(0)
     }
-
-    lockConfig = { mode, lockWrap, aesKey: contentAesKey }
     return lockConfig
   }
 
@@ -122,14 +80,13 @@ export default function siteLockPlugin(options = {}) {
       if (!isLockEnabled()) {
         return [
           'export const LOCKED = false;',
-          'export const LOCK_MODE = null;',
           'export const LOCK_WRAP = null;',
           'export const ENCRYPTED_MANIFEST = null;',
           '',
         ].join('\n')
       }
 
-      const { mode, lockWrap, aesKey } = await resolveLockConfig()
+      const { lockWrap, aesKey } = await resolveLockConfig()
 
       // 1) 메시지 읽기(잠금 빌드에서는 누락·비어 있음 모두 fail-closed)
       const msgLabel = options.messagesFile || 'content/messages.json'
@@ -200,8 +157,8 @@ export default function siteLockPlugin(options = {}) {
         const thumbPlain = new Uint8Array(fs.readFileSync(thumbPath))
 
         const [srcEnc, thumbEnc] = await Promise.all([
-          encryptBytes(aesKey, srcPlain, `HJ1-asset:${srcAssetName}`),
-          encryptBytes(aesKey, thumbPlain, `HJ1-asset:${thumbAssetName}`),
+          encryptBytes(aesKey, srcPlain, `RP1-asset:${srcAssetName}`),
+          encryptBytes(aesKey, thumbPlain, `RP1-asset:${thumbAssetName}`),
         ])
 
         if (isBuild) {
@@ -231,13 +188,12 @@ export default function siteLockPlugin(options = {}) {
 
       if (isBuild) {
         console.log(
-          `[site-lock] 잠금 빌드(${mode}): 메시지 ${manifest.messages.length}개, 사진 ${encryptedPhotos.length}장(암호화 에셋 ${encryptedPhotos.length * 2}개)을 암호화해 넣었어요.`,
+          `[site-lock] 잠금 빌드: 메시지 ${manifest.messages.length}개, 사진 ${encryptedPhotos.length}장(암호화 에셋 ${encryptedPhotos.length * 2}개)을 암호화해 넣었어요.`,
         )
       }
 
       return [
         'export const LOCKED = true;',
-        `export const LOCK_MODE = ${JSON.stringify(mode)};`,
         `export const LOCK_WRAP = ${JSON.stringify(lockWrap)};`,
         `export const ENCRYPTED_MANIFEST = ${JSON.stringify(encryptedManifest)};`,
         '',

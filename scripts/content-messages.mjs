@@ -1,10 +1,11 @@
 // content/messages.json(롤링페이퍼 메시지)을 읽고 검사한다.
 // 빌드(vite-plugin-messages)와 npm run content:publish 가 같이 쓴다. 외부 의존성 없음.
 import fs from 'node:fs'
+import { MAX_STARS, MIN_STARS } from '../src/data/constellation.js'
 
 export const MAX_FROM = 40
 export const MAX_TEXT = 1000
-export const STAR_COUNT = 17
+export { MAX_STARS, MIN_STARS }
 
 export class MessagesError extends Error {
   constructor(message, { file, line, column } = {}) {
@@ -141,9 +142,13 @@ export function loadMessagesFile(filePath, label = 'content/messages.json') {
     })
   }
 
-  if (messages.length > STAR_COUNT) {
+  if (messages.length > MAX_STARS) {
     warnings.push(
-      `메시지가 ${messages.length}개예요. 별은 ${STAR_COUNT}개라 ${STAR_COUNT + 1}번째부터는 화면에 나오지 않아요.`,
+      `메시지가 ${messages.length}개예요. 별은 최대 ${MAX_STARS}개라 ${MAX_STARS + 1}번째부터는 화면에 나오지 않아요.`,
+    )
+  } else if (messages.length > 0 && messages.length < MIN_STARS) {
+    warnings.push(
+      `메시지가 ${messages.length}개예요. '혜린' 글자를 끝까지 이으려면 별이 ${MIN_STARS}개 이상 필요해서, 글자 일부가 완성되지 않아요.`,
     )
   }
 
