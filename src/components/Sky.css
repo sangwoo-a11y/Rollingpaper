@@ -227,7 +227,7 @@
 .Sky-letter.is-opening .Sky-close { opacity: 1; transition: opacity 0.3s ease-out 0.55s; }
 .Sky-letter.is-open .Sky-content,
 .Sky-letter.is-open .Sky-close { opacity: 1; transition: opacity 0.2s ease-out; }
-.Sky-text { margin: 0 0 14px; padding-right: 4px; font-size: 16px; line-height: 28px; word-break: keep-all; flex: 1 1 auto; min-height: 0; max-height: 55svh; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; touch-action: pan-y; }
+.Sky-text { margin: 0 0 14px; padding-right: 4px; font-size: 16px; line-height: 28px; word-break: keep-all; white-space: pre-line; flex: 1 1 auto; min-height: 0; max-height: 55svh; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; touch-action: pan-y; }
 .Sky-from { margin: 0; flex-shrink: 0; text-align: right; font-size: 15px; font-weight: 600; line-height: 28px; }
 .Sky-close {
   position: absolute;
