@@ -17,6 +17,10 @@
 - 사이트를 배포할 때 GitHub Actions 가 비공개 저장소를 가져와서, **크기를 줄인 사진 사본**과 메시지를 **암호화해서** 사이트에 넣어요.
 - 비공개 저장소 이름을 바꾸려면 `scripts/content-cli.mjs` 의 `CONTENT_REPO` 와 `.github/workflows/deploy.yml` 의 `repository:` 를 같이 바꿔요.
 
+## 터미널 없이 하기
+
+터미널을 쓰지 않아도 돼요. 사진·편지 올리기와 다시 배포하기는 모두 GitHub 웹사이트에서 할 수 있어요. 방법은 비공개 저장소 [`sangwoo-a11y/Rollingpaper-content`](https://github.com/sangwoo-a11y/Rollingpaper-content)의 README 에 있어요. 아래 1~6번은 터미널을 쓰는 방법이에요.
+
 ## 1. 처음 한 번만
 
 1. [Node.js](https://nodejs.org)와 [GitHub CLI](https://cli.github.com)를 설치하고, 터미널에서 `gh auth login` 으로 로그인해요.
