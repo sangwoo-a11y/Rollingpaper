@@ -176,7 +176,7 @@ export function createConstellation(engine) {
     const old = new Map(segs.map((s) => [s.seg.id, s]))
     for (const s of segs) { s.mesh.geometry.dispose(); lines.remove(s.mesh) }
     segs = data.strokeSegments
-      .filter((s) => s.a < count && (s.b == null || s.b < count))
+      .filter((s) => s.need.every((n) => n.stars.every((i) => i < count)))
       .map((s) => {
         const prev = old.get(s.id)
         const mat = prev?.mesh.material ?? new THREE.ShaderMaterial({ ...add, uniforms: { ...shared, uProg: { value: 0 } }, vertexShader: LINE_VS, fragmentShader: LINE_FS })

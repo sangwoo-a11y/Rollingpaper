@@ -146,10 +146,6 @@ export function loadMessagesFile(filePath, label = 'content/messages.json') {
     warnings.push(
       `메시지가 ${messages.length}개예요. 별은 최대 ${MAX_STARS}개라 ${MAX_STARS + 1}번째부터는 화면에 나오지 않아요.`,
     )
-  } else if (messages.length > 0 && messages.length < MIN_STARS) {
-    warnings.push(
-      `메시지가 ${messages.length}개예요. '혜린' 글자를 끝까지 이으려면 별이 ${MIN_STARS}개 이상 필요해서, 글자 일부가 완성되지 않아요.`,
-    )
   }
 
   return { exists: true, messages, warnings }

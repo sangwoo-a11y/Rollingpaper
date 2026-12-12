@@ -1,14 +1,15 @@
 // '혜린' 글씨를 그래프(꼭짓점 + 획)로 정의하고, 그 위에 메시지 별을 배치한다. (좌표 정규화 0~1, x: 가로, y: 세로)
 // - constellation: 클릭 가능한 메시지 별. 개수는 메시지 수에 맞춰 정해진다(getLayouts(count)).
-// - strokeSegments: 별-별 또는 별-교차점(junction) 사이의 선 구간 (segmentOn / activeSegments 규칙으로 표시)
+// - strokeSegments: 별·빈 점 사이의 선 구간 (need 조건, segmentOn / activeSegments 규칙으로 표시)
 // - decorStars: 획을 따라 촘촘히 배치한 장식 별 (near = 가장 가까운 메시지 별 index)
 // 배치는 두 가지: 세로 화면용(글자 2개를 세로로 쌓음)과, 가로로 누운 짧은 화면용(글자 2개를 가로로 나란히).
 // 두 배치는 같은 획·같은 별 순서를 쓰고 글자 칸의 위치만 다르므로, 별 index 가 같아 열린 별 상태가 그대로 유지된다.
 //
-// 별 개수 정하기
-// - 획 끝(꼭짓점)마다 별이 하나씩 반드시 있다(ANCHOR). 그래야 획이 끝까지 이어진다.
-// - 남는 별은 '별 사이 간격이 가장 긴 획'에 하나씩 더 넣는다 → 메시지가 늘면 글자를 따라 고르게 촘촘해진다.
-// - 메시지가 MIN_STARS 보다 적으면 별은 MIN_STARS 개 자리를 만들고 앞에서부터 메시지 수만큼만 켠다.
+// 별 개수 = 메시지 수(최대 MAX_STARS)
+// - 메시지가 MIN_STARS 개 이상이면 획 끝(꼭짓점)마다 별을 두고, 남는 별은 '별 사이 간격이 가장 긴 획'에 하나씩 더 넣는다.
+// - 메시지가 그보다 적으면 꼭짓점 가운데 서로 멀리 떨어진 자리부터 골라 별을 둔다(획마다 최소 하나).
+//   별이 없는 꼭짓점·교차점은 '빈 점'이 되고, 빈 점으로 이어진 획은 그 둘레의 별이 이어지면 같이 그려진다.
+//   그래서 별이 몇 개든 모든 별을 열면 '혜린' 글자가 끝까지 완성된다.
 export const CONSTELLATION_TEXT = '혜린'
 export const MAX_STARS = 36
 
@@ -83,12 +84,74 @@ const polyLength = (pts, dist) => {
 const EDGES = GLYPHS.flatMap((g) =>
   g.edges.map((e) => ({
     len: polyLength(edgePath(g, e), (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1])),
-    // 교차점끼리 잇는 획은 가운데 별이 있어야 선을 그릴 수 있다
+    // 교차점끼리 잇는 획은 가운데에 별 자리를 하나 둔다
     min: isJunction(g.nodes[e[0]]) && isJunction(g.nodes[e[1]]) ? 1 : 0,
   })),
 )
-const ANCHORS = GLYPHS.reduce((s, g) => s + Object.values(g.nodes).filter((n) => !isJunction(n)).length, 0)
-export const MIN_STARS = ANCHORS + EDGES.reduce((s, e) => s + e.min, 0)
+
+// 별 자리 후보(꼭짓점 + 교차점 사이 가운데 자리)를 읽는 순서대로. comp = 서로 이어진 획 묶음 번호.
+// pos 는 자리 고르기용 좌표(세로 배치처럼 글자를 위아래로 쌓은 칸 좌표).
+const CANDIDATES = (() => {
+  const out = []
+  let comp = 0
+  let ei = 0
+  GLYPHS.forEach((g, gi) => {
+    const parent = Object.fromEntries(Object.keys(g.nodes).map((k) => [k, k]))
+    const find = (k) => (parent[k] === k ? k : (parent[k] = find(parent[k])))
+    for (const [u, v] of g.edges) parent[find(u)] = find(v)
+    const compOf = {}
+    const compId = (k) => (compOf[find(k)] ??= comp++)
+    const seen = new Set()
+    const at = ([x, y]) => [x, y + gi * 1.3]
+    for (const e of g.edges) {
+      const [u, v] = e
+      if (!isJunction(g.nodes[u]) && !seen.has(u)) {
+        seen.add(u)
+        out.push({ key: `${gi}:${u}`, pos: at(g.nodes[u]), comp: compId(u) })
+      }
+      if (EDGES[ei].min) {
+        const pts = edgePath(g, e)
+        out.push({ key: `e${ei}`, pos: at([(pts[0][0] + pts.at(-1)[0]) / 2, (pts[0][1] + pts.at(-1)[1]) / 2]), comp: compId(u) })
+      }
+      if (!isJunction(g.nodes[v]) && !seen.has(v)) {
+        seen.add(v)
+        out.push({ key: `${gi}:${v}`, pos: at(g.nodes[v]), comp: compId(v) })
+      }
+      ei++
+    }
+  })
+  return out
+})()
+export const MIN_STARS = CANDIDATES.length
+
+// 별이 MIN_STARS 보다 적을 때 쓸 자리: 획 묶음마다 하나씩(묶음 가운데에 가까운 자리), 나머지는 이미 고른 자리에서 가장 먼 자리부터.
+function pickSpots(n) {
+  const d = (a, b) => Math.hypot(a.pos[0] - b.pos[0], a.pos[1] - b.pos[1])
+  const chosen = []
+  const comps = [...new Set(CANDIDATES.map((c) => c.comp))]
+  for (const comp of comps) {
+    if (chosen.length >= n) break
+    const group = CANDIDATES.filter((c) => c.comp === comp)
+    const cx = group.reduce((s, c) => s + c.pos[0], 0) / group.length
+    const cy = group.reduce((s, c) => s + c.pos[1], 0) / group.length
+    const mid = { pos: [cx, cy] }
+    chosen.push(group.reduce((best, c) => (d(c, mid) < d(best, mid) ? c : best)))
+  }
+  while (chosen.length < n) {
+    let best = null
+    let bestD = -1
+    for (const c of CANDIDATES) {
+      if (chosen.includes(c)) continue
+      const m = Math.min(...chosen.map((q) => d(c, q)))
+      if (m > bestD) {
+        bestD = m
+        best = c
+      }
+    }
+    chosen.push(best)
+  }
+  return new Set(chosen.map((c) => c.key))
+}
 
 function allocate(total) {
   const k = EDGES.map((e) => e.min)
@@ -100,7 +163,7 @@ function allocate(total) {
   return k
 }
 
-function build(layout, interior) {
+function build(layout, interior, spots) {
   const { yk, decorStep, decorSkip, cell } = layout
   const dist = (a, b) => Math.hypot(a[0] - b[0], (a[1] - b[1]) * yk)
 
@@ -129,10 +192,11 @@ function build(layout, interior) {
   }
 
   const stars = []
-  const pieces = [] // { u, v, pts } (u/v = { star } 또는 { j })
+  const pieces = [] // { u, v, pts } (u/v = { star } 또는 { p }: 별 또는 빈 점)
   const decor = []
-  let junctionCount = 0
+  let pointCount = 0
   let edgeIndex = 0
+  const isStarSpot = (key) => !spots || spots.has(key)
 
   for (let gi = 0; gi < GLYPHS.length; gi++) {
     const g = GLYPHS[gi]
@@ -142,7 +206,7 @@ function build(layout, interior) {
     const nodeRef = (name) => {
       if (ref[name]) return ref[name]
       const n = g.nodes[name]
-      if (isJunction(n)) ref[name] = { j: junctionCount++ }
+      if (isJunction(n) || !isStarSpot(`${gi}:${name}`)) ref[name] = { p: pointCount++ }
       else {
         const [x, y] = map(n)
         ref[name] = { star: stars.length }
@@ -152,7 +216,8 @@ function build(layout, interior) {
     }
 
     for (const e of g.edges) {
-      const k = interior[edgeIndex++]
+      const ei = edgeIndex++
+      const k = spots && EDGES[ei].min && !isStarSpot(`e${ei}`) ? 0 : interior[ei]
       const pts = edgePath(g, e).map(map)
       const cum = lengths(pts)
       const total = cum[cum.length - 1]
@@ -180,29 +245,37 @@ function build(layout, interior) {
     }
   }
 
-  // 교차점마다 거기에 바로 닿는 별들
-  const jPeers = new Map()
+  // 빈 점끼리 이어진 덩어리(region)와, 그 덩어리에 바로 닿는 별들(peers)
+  const region = Array.from({ length: pointCount }, (_, i) => i)
+  const findR = (i) => (region[i] === i ? i : (region[i] = findR(region[i])))
+  for (const { u, v } of pieces) if (u.p != null && v.p != null) region[findR(u.p)] = findR(v.p)
+  const peers = new Map()
   for (const { u, v } of pieces) {
     for (const [a, b] of [[u, v], [v, u]]) {
-      if (a.j == null || b.star == null) continue
-      if (!jPeers.has(a.j)) jPeers.set(a.j, new Set())
-      jPeers.get(a.j).add(b.star)
+      if (a.p == null || b.star == null) continue
+      const r = findR(a.p)
+      if (!peers.has(r)) peers.set(r, new Set())
+      peers.get(r).add(b.star)
     }
   }
+  // 끝의 조건: 별이면 그 별이 이어졌을 때. 빈 점이면 그 덩어리에 닿은 별이 2개(1개뿐이면 1개) 이상 이어졌을 때.
+  // 별이 하나도 닿지 않은 덩어리는 모든 별이 이어졌을 때(피날레).
+  const need = (end) => {
+    if (end.star != null) return { stars: [end.star], min: 1 }
+    const ps = [...(peers.get(findR(end.p)) ?? [])].sort((x, y) => x - y)
+    if (ps.length === 0) return { stars: stars.map((_, i) => i), min: stars.length }
+    return { stars: ps, min: Math.min(2, ps.length) }
+  }
 
-  const segments = []
-  for (const piece of pieces) {
+  const segments = pieces.map((piece, i) => {
     let { u, v, pts } = piece
-    // 별-교차점 간선은 별 쪽에서 교차점 쪽으로 향하도록 정렬(3D 선 그리기 방향)
-    if (u.j != null && v.star != null) {
+    // 별-빈 점 간선은 별 쪽에서 빈 점 쪽으로 향하도록 정렬(3D 선 그리기 방향)
+    if (u.star == null && v.star != null) {
       ;[u, v] = [v, u]
       pts = [...pts].reverse()
     }
-    if (u.star != null && v.star != null) segments.push({ id: `${u.star}-${v.star}`, a: u.star, b: v.star, pts })
-    else if (u.star != null && v.j != null) {
-      segments.push({ id: `${u.star}-j${v.j}`, a: u.star, j: v.j, peers: [...jPeers.get(v.j)].sort((x, y) => x - y), pts })
-    }
-  }
+    return { id: `s${i}`, need: [need(u), need(v)], pts }
+  })
 
   return {
     constellation: stars,
@@ -227,13 +300,13 @@ function build(layout, interior) {
   }
 }
 
-// 별-별 간선: 두 끝 별이 모두 연결됐을 때. 별-교차점 간선: 그 별이 연결됐고 같은 교차점에 닿은 별이 2개 이상 연결됐을 때.
+// 선 구간은 양 끝의 조건(need)이 모두 맞을 때 그려진다.
 export function segmentOn(seg, isLinked) {
-  if (!isLinked(seg.a)) return false
-  if (seg.b != null) return isLinked(seg.b)
-  let n = 0
-  for (const p of seg.peers) if (isLinked(p)) n++
-  return n >= 2
+  return seg.need.every(({ stars, min }) => {
+    let n = 0
+    for (const i of stars) if (isLinked(i) && ++n >= min) return true
+    return false
+  })
 }
 
 export function activeSegments(layout, linked, count = layout.constellation.length) {
@@ -242,14 +315,14 @@ export function activeSegments(layout, linked, count = layout.constellation.leng
   return layout.strokeSegments.filter((s) => segmentOn(s, isLinked))
 }
 
-// 메시지 count 개에 맞춘 세로/가로 배치. 별은 max(count, MIN_STARS) 개(최대 MAX_STARS)이고,
-// 화면에는 앞에서부터 count 개만 켠다.
+// 메시지 count 개에 맞춘 세로/가로 배치. 별은 count 개(1~MAX_STARS).
 const cache = new Map()
 export function getLayouts(count) {
-  const total = Math.min(MAX_STARS, Math.max(MIN_STARS, count))
+  const total = Math.min(MAX_STARS, Math.max(1, count))
   if (!cache.has(total)) {
-    const interior = allocate(total)
-    cache.set(total, { portrait: build(PORTRAIT, interior), landscape: build(LANDSCAPE, interior) })
+    const spots = total < MIN_STARS ? pickSpots(total) : null
+    const interior = spots ? EDGES.map((e) => e.min) : allocate(total)
+    cache.set(total, { portrait: build(PORTRAIT, interior, spots), landscape: build(LANDSCAPE, interior, spots) })
   }
   return cache.get(total)
 }
